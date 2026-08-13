@@ -85,7 +85,7 @@ HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 2. 编译应用；
 3. 编译并运行烟雾测试；
 4. 生成 `dist/Nowz.exe`；
-5. 生成 `releases/Nowz-0.1.0-windows.zip`。
+5. 生成 `releases/Nowz-0.1.1-windows.zip`。
 
 本仓库使用 Windows 自带的 .NET Framework C# 编译器，因此无需安装 Node.js、Python 或第三方依赖。也可以使用 Visual Studio 打开 `Nowz.csproj`。
 

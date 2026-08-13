@@ -15,9 +15,12 @@ namespace Nowz
         public SettingsForm(bool startWithWindows, HotKeyDefinition hotKey,
             Func<bool, HotKeyDefinition, string> applyCallback, Icon windowIcon)
         {
+            SuspendLayout();
             applySettings = applyCallback;
             pendingHotKey = hotKey;
 
+            AutoScaleDimensions = new SizeF(96f, 96f);
+            AutoScaleMode = AutoScaleMode.Dpi;
             Text = "Nowz 设置";
             Icon = windowIcon;
             ClientSize = new Size(430, 255);
@@ -74,8 +77,7 @@ namespace Nowz
             Label hint = new Label();
             hint.Text = "点击上方输入框，然后直接按组合键。\r\n至少需要一个 Ctrl、Alt、Shift 或 Win。";
             hint.ForeColor = Color.FromArgb(107, 114, 128);
-            hint.AutoSize = false;
-            hint.Size = new Size(374, 38);
+            hint.AutoSize = true;
             hint.Location = new Point(27, 162);
             Controls.Add(hint);
 
@@ -98,6 +100,8 @@ namespace Nowz
             Controls.Add(saveButton);
 
             CancelButton = cancelButton;
+            ResumeLayout(false);
+            PerformLayout();
         }
 
         private void CaptureHotKey(object sender, KeyEventArgs eventArgs)

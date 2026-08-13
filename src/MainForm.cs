@@ -24,13 +24,30 @@ namespace Nowz
         private ComboBox scenarioBox;
         private ComboBox languageBox;
         private ComboBox versionBox;
+        private Panel headerPanel;
+        private FlowLayoutPanel selectorsPanel;
+        private FlowLayoutPanel optionalSelectorsPanel;
+        private Panel subjectPanel;
+        private Panel optionalPanel;
+        private Panel previewPanel;
+        private Label customHintLabel;
+        private Button closeButton;
         private TextBox subjectBox;
         private Label previewBox;
         private Label feedbackLabel;
         private Button copyButton;
         private System.Windows.Forms.Timer hideTimer;
         private bool initializing;
+        private bool layoutInProgress;
+        private bool layoutPending;
         private string lastAppliedCategory;
+
+        private sealed class SelectorLayoutInfo
+        {
+            public int NaturalPanelWidth;
+            public int MinimumPanelWidth;
+            public ComboBox ComboBox;
+        }
 
         public MainForm(AppSettings appSettings, Action saveAction)
             : this(appSettings, saveAction, null)
@@ -39,6 +56,7 @@ namespace Nowz
 
         internal MainForm(AppSettings appSettings, Action saveAction, Action<string> copyAction)
         {
+            SuspendLayout();
             settings = appSettings;
             saveSettings = saveAction;
             clipboardWriter = copyAction ?? Clipboard.SetText;
@@ -50,6 +68,8 @@ namespace Nowz
             LoadOptions();
 
             initializing = false;
+            ResumeLayout(false);
+            PerformLayout();
             UpdatePreview();
         }
 
@@ -77,6 +97,8 @@ namespace Nowz
 
         private void InitializeWindow()
         {
+            AutoScaleDimensions = new SizeF(96f, 96f);
+            AutoScaleMode = AutoScaleMode.Dpi;
             Text = "Nowz";
             ClientSize = new Size(920, 358);
             FormBorderStyle = FormBorderStyle.None;
@@ -97,14 +119,18 @@ namespace Nowz
             };
 
             KeyDown += MainFormKeyDown;
-            Resize += delegate { ApplyRoundedCorners(); };
+            Resize += delegate
+            {
+                ApplyRoundedCorners();
+                ScheduleRelayout();
+            };
         }
 
         private void BuildInterface()
         {
-            Panel header = new Panel();
-            header.Location = new Point(22, 16);
-            header.Size = new Size(876, 34);
+            headerPanel = new Panel();
+            headerPanel.Location = new Point(22, 16);
+            headerPanel.Size = new Size(876, 34);
 
             Label title = new Label();
             title.Text = "Nowz";
@@ -112,16 +138,16 @@ namespace Nowz
             title.ForeColor = Color.FromArgb(31, 41, 55);
             title.AutoSize = true;
             title.Location = new Point(0, 0);
-            header.Controls.Add(title);
+            headerPanel.Controls.Add(title);
 
             Label hint = new Label();
             hint.Text = "选择字段，输入主题，然后按 Enter 复制";
             hint.ForeColor = Color.FromArgb(107, 114, 128);
             hint.AutoSize = true;
             hint.Location = new Point(72, 7);
-            header.Controls.Add(hint);
+            headerPanel.Controls.Add(hint);
 
-            Button closeButton = new Button();
+            closeButton = new Button();
             closeButton.Text = "×";
             closeButton.FlatStyle = FlatStyle.Flat;
             closeButton.FlatAppearance.BorderSize = 0;
@@ -129,28 +155,30 @@ namespace Nowz
             closeButton.BackColor = BackColor;
             closeButton.Font = new Font("Segoe UI", 15f);
             closeButton.Size = new Size(34, 30);
-            closeButton.Location = new Point(header.Width - 34, -4);
+            closeButton.Location = new Point(headerPanel.Width - 34, -4);
+            closeButton.Anchor = AnchorStyles.Top | AnchorStyles.Right;
             closeButton.Click += delegate { Hide(); };
-            header.Controls.Add(closeButton);
-            Controls.Add(header);
+            headerPanel.Controls.Add(closeButton);
+            Controls.Add(headerPanel);
 
-            FlowLayoutPanel selectors = new FlowLayoutPanel();
-            selectors.Location = new Point(22, 50);
-            selectors.Size = new Size(876, 69);
-            selectors.WrapContents = false;
-            selectors.FlowDirection = FlowDirection.LeftToRight;
-            selectors.Padding = new Padding(0, 3, 0, 0);
+            selectorsPanel = new FlowLayoutPanel();
+            selectorsPanel.Location = new Point(22, 52);
+            selectorsPanel.Size = new Size(876, 69);
+            selectorsPanel.WrapContents = false;
+            selectorsPanel.FlowDirection = FlowDirection.LeftToRight;
+            selectorsPanel.Padding = new Padding(0, 3, 0, 0);
 
-            statusBox = AddSelector(selectors, "状态", 112, "statuses");
-            timeBox = AddSelector(selectors, "时间", 136, "times");
-            categoryBox = AddSelector(selectors, "分类", 145, "categories");
-            audienceBox = AddSelector(selectors, "受众", 118, "audiences");
-            scenarioBox = AddSelector(selectors, "场景", 174, "scenarios");
-            Controls.Add(selectors);
+            statusBox = AddSelector(selectorsPanel, "状态", 112, "statuses");
+            timeBox = AddSelector(selectorsPanel, "时间", 136, "times");
+            categoryBox = AddSelector(selectorsPanel, "分类", 145, "categories");
+            audienceBox = AddSelector(selectorsPanel, "受众", 118, "audiences");
+            scenarioBox = AddSelector(selectorsPanel, "场景", 174, "scenarios");
+            Controls.Add(selectorsPanel);
 
-            Panel subjectPanel = new Panel();
-            subjectPanel.Location = new Point(22, 119);
+            subjectPanel = new Panel();
+            subjectPanel.Location = new Point(22, 123);
             subjectPanel.Size = new Size(876, 65);
+            subjectPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             Label subjectLabel = CreateFieldLabel("主题（必填）");
             subjectLabel.Location = new Point(0, 3);
             subjectPanel.Controls.Add(subjectLabel);
@@ -159,36 +187,41 @@ namespace Nowz
             subjectBox.Location = new Point(0, 24);
             subjectBox.Width = 876;
             subjectBox.Height = 30;
+            subjectBox.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             subjectBox.Font = new Font("Microsoft YaHei UI", 10.5f);
             subjectBox.BorderStyle = BorderStyle.FixedSingle;
             subjectBox.TextChanged += delegate { UpdatePreview(); };
             subjectPanel.Controls.Add(subjectBox);
             Controls.Add(subjectPanel);
 
-            Panel optionalPanel = new Panel();
-            optionalPanel.Location = new Point(22, 184);
+            optionalPanel = new Panel();
+            optionalPanel.Location = new Point(22, 190);
             optionalPanel.Size = new Size(876, 62);
+            optionalPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
 
-            FlowLayoutPanel optionalSelectors = new FlowLayoutPanel();
-            optionalSelectors.Dock = DockStyle.Left;
-            optionalSelectors.Width = 320;
-            optionalSelectors.Height = 62;
-            optionalSelectors.WrapContents = false;
-            languageBox = AddSelector(optionalSelectors, "语言（可选）", 132, "languages");
-            versionBox = AddSelector(optionalSelectors, "版本（可选）", 132, "versions");
-            optionalPanel.Controls.Add(optionalSelectors);
+            optionalSelectorsPanel = new FlowLayoutPanel();
+            optionalSelectorsPanel.Dock = DockStyle.Left;
+            optionalSelectorsPanel.Width = 320;
+            optionalSelectorsPanel.Height = 62;
+            optionalSelectorsPanel.WrapContents = false;
+            languageBox = AddSelector(optionalSelectorsPanel, "语言（可选）", 132, "languages");
+            versionBox = AddSelector(optionalSelectorsPanel, "版本（可选）", 132, "versions");
+            optionalPanel.Controls.Add(optionalSelectorsPanel);
 
-            Label customHint = new Label();
-            customHint.Text = "下拉框可以直接输入一次性选项；右键可保存为常用项";
-            customHint.ForeColor = Color.FromArgb(107, 114, 128);
-            customHint.AutoSize = true;
-            customHint.Location = new Point(328, 26);
-            optionalPanel.Controls.Add(customHint);
+            customHintLabel = new Label();
+            customHintLabel.Text = "下拉框可以直接输入一次性选项；右键可保存为常用项";
+            customHintLabel.ForeColor = Color.FromArgb(107, 114, 128);
+            customHintLabel.AutoSize = false;
+            customHintLabel.AutoEllipsis = true;
+            customHintLabel.Location = new Point(328, 26);
+            customHintLabel.Size = new Size(540, 24);
+            optionalPanel.Controls.Add(customHintLabel);
             Controls.Add(optionalPanel);
 
-            Panel previewPanel = new Panel();
-            previewPanel.Location = new Point(22, 246);
+            previewPanel = new Panel();
+            previewPanel.Location = new Point(22, 254);
             previewPanel.Size = new Size(876, 94);
+            previewPanel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             previewPanel.BackColor = Color.White;
             previewPanel.Padding = new Padding(12, 8, 12, 8);
 
@@ -252,8 +285,136 @@ namespace Nowz
             panel.Controls.Add(box);
 
             optionKeys[box] = optionKey;
+            SelectorLayoutInfo layoutInfo = new SelectorLayoutInfo();
+            layoutInfo.NaturalPanelWidth = width + 10;
+            layoutInfo.MinimumPanelWidth = MinimumPanelWidth(optionKey);
+            layoutInfo.ComboBox = box;
+            panel.Tag = layoutInfo;
             container.Controls.Add(panel);
             return box;
+        }
+
+        private static int MinimumPanelWidth(string optionKey)
+        {
+            switch (optionKey)
+            {
+                case "statuses": return 90;
+                case "times": return 110;
+                case "categories": return 115;
+                case "audiences": return 95;
+                case "scenarios": return 135;
+                default: return 105;
+            }
+        }
+
+        private void RelayoutForCurrentSize()
+        {
+            if (layoutInProgress || headerPanel == null || selectorsPanel == null ||
+                subjectPanel == null || optionalPanel == null || previewPanel == null) return;
+
+            layoutInProgress = true;
+            try
+            {
+                float scale = Math.Max(0.5f, ClientSize.Height / 358f);
+                int left = ScaleValue(22, scale);
+                int contentWidth = Math.Max(ScaleValue(320, scale), ClientSize.Width - (left * 2));
+
+                headerPanel.Left = left;
+                headerPanel.Width = contentWidth;
+                closeButton.Left = headerPanel.ClientSize.Width - closeButton.Width;
+
+                selectorsPanel.Left = left;
+                selectorsPanel.Width = contentWidth;
+                ResizeTopSelectors(scale);
+
+                subjectPanel.Left = left;
+                subjectPanel.Width = contentWidth;
+                subjectBox.Width = subjectPanel.ClientSize.Width;
+
+                optionalPanel.Left = left;
+                optionalPanel.Width = contentWidth;
+                customHintLabel.Left = optionalSelectorsPanel.Right + ScaleValue(8, scale);
+                customHintLabel.Width = Math.Max(0, optionalPanel.ClientSize.Width -
+                    customHintLabel.Left - ScaleValue(4, scale));
+
+                previewPanel.Left = left;
+                previewPanel.Width = contentWidth;
+                copyButton.Left = previewPanel.ClientSize.Width - copyButton.Width - ScaleValue(10, scale);
+                previewBox.Width = Math.Max(ScaleValue(120, scale), copyButton.Left -
+                    previewBox.Left - ScaleValue(8, scale));
+            }
+            finally
+            {
+                layoutInProgress = false;
+            }
+        }
+
+        private void ResizeTopSelectors(float scale)
+        {
+            List<Panel> panels = new List<Panel>();
+            int marginWidth = selectorsPanel.Padding.Horizontal;
+            int naturalWidth = 0;
+            int minimumWidth = 0;
+
+            foreach (Control control in selectorsPanel.Controls)
+            {
+                Panel panel = control as Panel;
+                SelectorLayoutInfo info = panel == null ? null : panel.Tag as SelectorLayoutInfo;
+                if (panel == null || info == null) continue;
+                panels.Add(panel);
+                marginWidth += panel.Margin.Horizontal;
+                naturalWidth += ScaleValue(info.NaturalPanelWidth, scale);
+                minimumWidth += ScaleValue(info.MinimumPanelWidth, scale);
+            }
+
+            int available = Math.Max(0, selectorsPanel.ClientSize.Width - marginWidth);
+            selectorsPanel.WrapContents = false;
+            int usable = Math.Min(available, naturalWidth);
+            int remaining = usable;
+
+            for (int index = 0; index < panels.Count; index++)
+            {
+                Panel panel = panels[index];
+                SelectorLayoutInfo info = (SelectorLayoutInfo)panel.Tag;
+                int panelWidth;
+
+                if (available >= naturalWidth)
+                {
+                    panelWidth = ScaleValue(info.NaturalPanelWidth, scale);
+                }
+                else if (available >= minimumWidth)
+                {
+                    int minimum = ScaleValue(info.MinimumPanelWidth, scale);
+                    int flexibleTotal = Math.Max(1, naturalWidth - minimumWidth);
+                    int flexible = ScaleValue(info.NaturalPanelWidth - info.MinimumPanelWidth, scale);
+                    panelWidth = minimum + ((available - minimumWidth) * flexible / flexibleTotal);
+                }
+                else
+                {
+                    int scaledMinimum = ScaleValue(info.MinimumPanelWidth, scale);
+                    panelWidth = minimumWidth == 0 ? 1 : available * scaledMinimum / minimumWidth;
+                }
+
+                if (index == panels.Count - 1) panelWidth = Math.Max(1, remaining);
+                panel.Width = panelWidth;
+                info.ComboBox.Width = Math.Max(ScaleValue(55, scale), panel.ClientSize.Width - ScaleValue(10, scale));
+                remaining -= panelWidth;
+            }
+
+            selectorsPanel.PerformLayout();
+        }
+
+        private void ScheduleRelayout()
+        {
+            if (layoutPending || !IsHandleCreated || IsDisposed) return;
+            layoutPending = true;
+            BeginInvoke(new Action(delegate
+            {
+                layoutPending = false;
+                if (IsDisposed) return;
+                RelayoutForCurrentSize();
+                ApplyRoundedCorners();
+            }));
         }
 
         private static Label CreateFieldLabel(string text)
@@ -263,6 +424,11 @@ namespace Nowz
             label.ForeColor = Color.FromArgb(75, 85, 99);
             label.AutoSize = true;
             return label;
+        }
+
+        private static int ScaleValue(int logicalValue, float scale)
+        {
+            return (int)Math.Round(logicalValue * scale, MidpointRounding.AwayFromZero);
         }
 
         private void LoadOptions()
@@ -489,9 +655,7 @@ namespace Nowz
         {
             Screen screen = Screen.FromPoint(Cursor.Position);
             Rectangle area = screen.WorkingArea;
-            Location = new Point(
-                area.Left + (area.Width - Width) / 2,
-                area.Bottom - Height - Math.Max(52, area.Height / 10));
+            Location = new Point(area.Left + Math.Max(0, (area.Width - Width) / 2), area.Top);
 
             hideTimer.Stop();
             feedbackLabel.Text = "实时预览";
@@ -499,8 +663,23 @@ namespace Nowz
             Show();
             Activate();
             BringToFront();
+            PositionPopup(area);
             subjectBox.Focus();
             subjectBox.SelectAll();
+
+            BeginInvoke(new Action(delegate
+            {
+                Rectangle currentArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+                RelayoutForCurrentSize();
+                PositionPopup(currentArea);
+            }));
+        }
+
+        private void PositionPopup(Rectangle area)
+        {
+            Location = new Point(
+                area.Left + Math.Max(0, (area.Width - Width) / 2),
+                Math.Max(area.Top, area.Bottom - Height - Math.Max(52, area.Height / 10)));
         }
 
         private void MainFormKeyDown(object sender, KeyEventArgs eventArgs)

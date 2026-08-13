@@ -89,10 +89,16 @@ if ($LASTEXITCODE -ne 0) { throw "Nowz compilation failed." }
 if (-not $SkipTests) {
     $testPath = Join-Path $binRoot "Nowz.SmokeTests.exe"
     $testSources = @(Get-ChildItem -LiteralPath $testRoot -Filter "*.cs" | Select-Object -ExpandProperty FullName)
-    & $compiler /nologo /target:exe /platform:anycpu /main:Nowz.Tests.SmokeTests "/out:$testPath" $references $sources $testSources
+    & $compiler /nologo /target:exe /platform:anycpu /main:Nowz.Tests.SmokeTests "/out:$testPath" "/win32manifest:$(Join-Path $projectRoot 'app.manifest')" $references $sources $testSources
     if ($LASTEXITCODE -ne 0) { throw "Smoke test compilation failed." }
     & $testPath
     if ($LASTEXITCODE -ne 0) { throw "Nowz smoke tests failed." }
+
+    $layoutTestPath = Join-Path $binRoot "Nowz.DpiLayoutTests.exe"
+    & $compiler /nologo /target:exe /platform:anycpu /main:Nowz.Tests.SmokeTests "/out:$layoutTestPath" $references $sources $testSources
+    if ($LASTEXITCODE -ne 0) { throw "DPI layout test compilation failed." }
+    & $layoutTestPath --layout-variants
+    if ($LASTEXITCODE -ne 0) { throw "Nowz DPI layout tests failed." }
 }
 
 Copy-Item -LiteralPath $appPath -Destination (Join-Path $distRoot "Nowz.exe") -Force
@@ -101,7 +107,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot "LICENSE") -Destination (Join-Pat
 $appHash = (Get-FileHash -LiteralPath (Join-Path $distRoot "Nowz.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
 [System.IO.File]::WriteAllText((Join-Path $distRoot "SHA256SUMS.txt"), $appHash + "  Nowz.exe`r`n", [System.Text.Encoding]::ASCII)
 
-$archivePath = Join-Path $releaseRoot "Nowz-0.1.0-windows.zip"
+$archivePath = Join-Path $releaseRoot "Nowz-0.1.1-windows.zip"
 Compress-Archive -LiteralPath (Join-Path $distRoot "Nowz.exe"), (Join-Path $distRoot "README.md"), (Join-Path $distRoot "LICENSE"), (Join-Path $distRoot "SHA256SUMS.txt") -DestinationPath $archivePath -Force
 
 Write-Host ""

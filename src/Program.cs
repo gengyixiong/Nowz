@@ -20,6 +20,7 @@ namespace Nowz
                 return;
             }
 
+            AppContext.SetSwitch("Switch.System.Windows.Forms.EnableWindowsFormsHighDpiAutoResizing", true);
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

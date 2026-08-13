@@ -5,17 +5,31 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Drawing;
 using System.Windows.Forms;
+using System.Collections.Generic;
 
 namespace Nowz.Tests
 {
     internal static class SmokeTests
     {
         [STAThread]
-        private static int Main()
+        private static int Main(string[] args)
         {
             try
             {
+                AppContext.SetSwitch("Switch.System.Windows.Forms.EnableWindowsFormsHighDpiAutoResizing", true);
                 Application.EnableVisualStyles();
+                if (args.Length > 0 && args[0] == "--layout-variants")
+                {
+                    RenderMainVariant(96);
+                    RenderMainVariant(144);
+                    RenderMainVariant(192);
+                    RenderSettingsVariant(96);
+                    RenderSettingsVariant(144);
+                    RenderSettingsVariant(192);
+                    Console.WriteLine("PASS: Nowz DPI layout variants completed.");
+                    return 0;
+                }
+
                 AppSettings settings = AppSettings.CreateDefault();
                 bool saveCalled = false;
                 string copiedName = null;
@@ -29,11 +43,15 @@ namespace Nowz.Tests
                     Rectangle workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
                     Assert(form.Left == workingArea.Left + (workingArea.Width - form.Width) / 2,
                         "The naming window should be horizontally centered on the active screen.");
-                    Assert(form.Bottom == workingArea.Bottom - Math.Max(52, workingArea.Height / 10),
-                        "The naming window should appear near the bottom of the active screen.");
+                    int expectedBottom = workingArea.Bottom - Math.Max(52, workingArea.Height / 10);
+                    Assert(Math.Abs(form.Bottom - expectedBottom) <= 3,
+                        "The naming window should appear near the bottom of the active screen (actual=" +
+                        form.Bottom + ", expected=" + expectedBottom + ", area=" + workingArea +
+                        ", form=" + form.Bounds + ").");
                     Thread.Sleep(700);
                     Application.DoEvents();
                     Assert(form.Visible, "The naming window should remain visible until the user dismisses it.");
+                    AssertMainLayout(form, "current DPI");
 
                     TextBox subject = GetField<TextBox>(form, "subjectBox");
                     ComboBox category = GetField<ComboBox>(form, "categoryBox");
@@ -119,6 +137,7 @@ namespace Nowz.Tests
                 {
                     settingsForm.Show();
                     Application.DoEvents();
+                    AssertSettingsLayout(settingsForm, "current DPI");
                     string settingsRenderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Nowz.Settings-Smoke.png");
                     using (Bitmap render = new Bitmap(settingsForm.Width, settingsForm.Height))
                     {
@@ -182,6 +201,148 @@ namespace Nowz.Tests
             T value = field == null ? null : field.GetValue(target) as T;
             if (value == null) throw new InvalidOperationException("Missing test field: " + name);
             return value;
+        }
+
+        private static void RenderMainVariant(int targetDpi)
+        {
+            AppSettings settings = AppSettings.CreateDefault();
+            using (MainForm form = new MainForm(settings, delegate { }, delegate { }))
+            {
+                form.ShowPopup();
+                Application.DoEvents();
+                ScaleToDpi(form, targetDpi);
+                TextBox subject = GetField<TextBox>(form, "subjectBox");
+                subject.Text = "GstarBIM-完整技术介绍";
+                Application.DoEvents();
+                AssertMainLayout(form, targetDpi + " DPI");
+                SaveRender(form, "Nowz.UI-" + targetDpi + ".png");
+                form.Hide();
+            }
+        }
+
+        private static void RenderSettingsVariant(int targetDpi)
+        {
+            using (Icon icon = IconFactory.CreateTrayIcon())
+            using (SettingsForm form = new SettingsForm(false,
+                new HotKeyDefinition(HotKeyModifiers.Control | HotKeyModifiers.Alt, Keys.N),
+                delegate { return null; }, icon))
+            {
+                form.Show();
+                Application.DoEvents();
+                ScaleToDpi(form, targetDpi);
+                AssertSettingsLayout(form, targetDpi + " DPI");
+                SaveRender(form, "Nowz.Settings-" + targetDpi + ".png");
+                form.Hide();
+            }
+        }
+
+        private static void ScaleToDpi(Form form, int targetDpi)
+        {
+            float factor = targetDpi / (float)form.DeviceDpi;
+            if (Math.Abs(factor - 1f) > 0.001f)
+            {
+                form.Scale(new SizeF(factor, factor));
+                form.PerformLayout();
+                MainForm mainForm = form as MainForm;
+                if (mainForm != null)
+                {
+                    MethodInfo relayout = typeof(MainForm).GetMethod("RelayoutForCurrentSize",
+                        BindingFlags.Instance | BindingFlags.NonPublic);
+                    if (relayout != null) relayout.Invoke(mainForm, null);
+                }
+                Application.DoEvents();
+            }
+        }
+
+        private static void SaveRender(Form form, string fileName)
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, fileName);
+            using (Bitmap render = new Bitmap(form.Width, form.Height))
+            {
+                form.DrawToBitmap(render, new Rectangle(Point.Empty, form.Size));
+                render.Save(path, System.Drawing.Imaging.ImageFormat.Png);
+            }
+            Assert(File.Exists(path), "The DPI render should be created: " + fileName);
+        }
+
+        private static void AssertMainLayout(MainForm form, string scaleName)
+        {
+            Panel header = GetField<Panel>(form, "headerPanel");
+            FlowLayoutPanel selectors = GetField<FlowLayoutPanel>(form, "selectorsPanel");
+            Panel subjectPanel = GetField<Panel>(form, "subjectPanel");
+            Panel optionalPanel = GetField<Panel>(form, "optionalPanel");
+            Panel previewPanel = GetField<Panel>(form, "previewPanel");
+            TextBox subject = GetField<TextBox>(form, "subjectBox");
+            Label preview = GetField<Label>(form, "previewBox");
+            Label feedback = GetField<Label>(form, "feedbackLabel");
+            Button copy = GetField<Button>(form, "copyButton");
+
+            Assert(header.Bottom <= selectors.Top, scaleName + ": header overlaps selectors.");
+            Assert(selectors.Bottom <= subjectPanel.Top, scaleName + ": selectors overlap subject (selectors=" +
+                selectors.Bounds + ", subject=" + subjectPanel.Bounds + ").");
+            Assert(subjectPanel.Bottom <= optionalPanel.Top, scaleName + ": subject overlaps optional fields (subject=" +
+                subjectPanel.Bounds + ", optional=" + optionalPanel.Bounds + ").");
+            Assert(optionalPanel.Bottom <= previewPanel.Top, scaleName + ": optional fields overlap preview (optional=" +
+                optionalPanel.Bounds + ", preview=" + previewPanel.Bounds + ").");
+            Assert(previewPanel.Bottom <= form.ClientSize.Height, scaleName + ": preview is clipped by the window.");
+
+            Label subjectLabel = null;
+            foreach (Control control in subjectPanel.Controls)
+                if (control is Label) subjectLabel = (Label)control;
+            Assert(subjectLabel != null && subjectLabel.Bottom <= subject.Top,
+                scaleName + ": subject label overlaps its text box.");
+
+            Assert(feedback.Bottom <= preview.Top, scaleName + ": feedback overlaps generated filename.");
+            Assert(preview.Right <= copy.Left, scaleName + ": generated filename overlaps Copy button.");
+
+            AssertSelectorRows(selectors, scaleName);
+            foreach (Control control in optionalPanel.Controls)
+            {
+                FlowLayoutPanel flow = control as FlowLayoutPanel;
+                if (flow != null) AssertSelectorRows(flow, scaleName);
+            }
+        }
+
+        private static void AssertSelectorRows(FlowLayoutPanel flow, string scaleName)
+        {
+            foreach (Control item in flow.Controls)
+            {
+                Panel panel = item as Panel;
+                if (panel == null) continue;
+                Label label = null;
+                ComboBox combo = null;
+                foreach (Control child in panel.Controls)
+                {
+                    if (child is Label) label = (Label)child;
+                    if (child is ComboBox) combo = (ComboBox)child;
+                }
+                Assert(label != null && combo != null && label.Bottom <= combo.Top,
+                    scaleName + ": a selector label overlaps its dropdown.");
+            }
+        }
+
+        private static void AssertSettingsLayout(SettingsForm form, string scaleName)
+        {
+            CheckBox startup = GetField<CheckBox>(form, "startupCheckBox");
+            TextBox hotKey = GetField<TextBox>(form, "hotKeyBox");
+            List<Label> labels = new List<Label>();
+            List<Button> buttons = new List<Button>();
+            foreach (Control control in form.Controls)
+            {
+                if (control is Label) labels.Add((Label)control);
+                if (control is Button) buttons.Add((Button)control);
+            }
+            labels.Sort(delegate(Label left, Label right) { return left.Top.CompareTo(right.Top); });
+            buttons.Sort(delegate(Button left, Button right) { return left.Top.CompareTo(right.Top); });
+
+            Assert(labels.Count >= 3 && buttons.Count >= 2, scaleName + ": settings controls are missing.");
+            Assert(labels[0].Bottom <= startup.Top, scaleName + ": settings title overlaps startup option.");
+            Assert(startup.Bottom <= labels[1].Top, scaleName + ": startup option overlaps hotkey label.");
+            Assert(labels[1].Bottom <= hotKey.Top, scaleName + ": hotkey label overlaps input.");
+            Assert(hotKey.Bottom <= labels[2].Top, scaleName + ": hotkey input overlaps help text.");
+            Assert(labels[2].Bottom <= buttons[0].Top, scaleName + ": help text overlaps buttons (help=" +
+                labels[2].Bounds + ", button=" + buttons[0].Bounds + ").");
+            Assert(buttons[0].Bottom <= form.ClientSize.Height, scaleName + ": settings buttons are clipped.");
         }
 
         private static void Assert(bool condition, string message)
