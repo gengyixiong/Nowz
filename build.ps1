@@ -107,7 +107,7 @@ Copy-Item -LiteralPath (Join-Path $projectRoot "LICENSE") -Destination (Join-Pat
 $appHash = (Get-FileHash -LiteralPath (Join-Path $distRoot "Nowz.exe") -Algorithm SHA256).Hash.ToLowerInvariant()
 [System.IO.File]::WriteAllText((Join-Path $distRoot "SHA256SUMS.txt"), $appHash + "  Nowz.exe`r`n", [System.Text.Encoding]::ASCII)
 
-$archivePath = Join-Path $releaseRoot "Nowz-0.2.0-windows.zip"
+$archivePath = Join-Path $releaseRoot "Nowz-0.2.1-windows.zip"
 Compress-Archive -LiteralPath (Join-Path $distRoot "Nowz.exe"), (Join-Path $distRoot "README.md"), (Join-Path $distRoot "LICENSE"), (Join-Path $distRoot "SHA256SUMS.txt") -DestinationPath $archivePath -Force
 
 Write-Host ""

@@ -2,6 +2,14 @@
 
 This project follows Semantic Versioning.
 
+## [0.2.1] - 2026-08-13
+
+### Fixed
+
+- Kept the popup inside narrower screen working areas.
+- Made selector fields wrap into two rows on narrow displays while remaining on one row at normal widths.
+- Extended layout tests to catch clipped titles, inputs, dropdowns, and buttons.
+
 ## [0.2.0] - 2026-08-13
 
 ### Changed

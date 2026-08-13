@@ -12,6 +12,11 @@ namespace Nowz
 {
     internal sealed class MainForm : Form
     {
+        private const int NormalLogicalWidth = 1120;
+        private const int NormalLogicalHeight = 118;
+        private const int WrappedLogicalHeight = 166;
+        private const int WrapThresholdLogicalWidth = 900;
+
         private readonly AppSettings settings;
         private readonly Action saveSettings;
         private readonly Action<string> clipboardWriter;
@@ -38,6 +43,7 @@ namespace Nowz
         private bool initializing;
         private bool layoutInProgress;
         private bool layoutPending;
+        private bool selectorsWrapped;
         private bool hasRememberedLocation;
         private Point rememberedLocation;
         private string lastAppliedCategory;
@@ -100,7 +106,7 @@ namespace Nowz
             AutoScaleDimensions = new SizeF(96f, 96f);
             AutoScaleMode = AutoScaleMode.Dpi;
             Text = "Nowz";
-            ClientSize = new Size(1120, 118);
+            ClientSize = new Size(NormalLogicalWidth, NormalLogicalHeight);
             FormBorderStyle = FormBorderStyle.None;
             StartPosition = FormStartPosition.Manual;
             ShowInTaskbar = false;
@@ -143,7 +149,7 @@ namespace Nowz
 
             headerPanel = new Panel();
             headerPanel.Location = new Point(32, 7);
-            headerPanel.Size = new Size(54, 44);
+            headerPanel.Size = new Size(70, 44);
 
             Label title = new Label();
             title.Text = "Nowz";
@@ -303,16 +309,17 @@ namespace Nowz
             layoutInProgress = true;
             try
             {
-                float scale = Math.Max(0.5f, ClientSize.Height / 118f);
+                int logicalHeight = selectorsWrapped ? WrappedLogicalHeight : NormalLogicalHeight;
+                float scale = Math.Max(0.5f, ClientSize.Height / (float)logicalHeight);
                 int handleWidth = ScaleValue(22, scale);
                 int left = handleWidth + ScaleValue(10, scale);
                 int right = ScaleValue(10, scale);
-                int rowTop = ScaleValue(60, scale);
+                int rowTop = ScaleValue(selectorsWrapped ? 108 : 60, scale);
                 int rowHeight = ScaleValue(50, scale);
                 int contentWidth = Math.Max(1, ClientSize.Width - left - right);
 
                 dragHandlePanel.SetBounds(0, 0, handleWidth, ClientSize.Height);
-                headerPanel.SetBounds(left, ScaleValue(7, scale), ScaleValue(54, scale), ScaleValue(44, scale));
+                headerPanel.SetBounds(left, ScaleValue(7, scale), ScaleValue(70, scale), ScaleValue(44, scale));
                 closeButton.Left = ClientSize.Width - closeButton.Width - ScaleValue(5, scale);
                 closeButton.Top = ScaleValue(3, scale);
 
@@ -320,8 +327,8 @@ namespace Nowz
                 selectorsPanel.Top = ScaleValue(5, scale);
                 selectorsPanel.Width = Math.Max(ScaleValue(300, scale),
                     closeButton.Left - selectorsPanel.Left - ScaleValue(4, scale));
-                selectorsPanel.Height = ScaleValue(48, scale);
-                ResizeTopSelectors(scale);
+                selectorsPanel.Height = ScaleValue(selectorsWrapped ? 96 : 48, scale);
+                ResizeTopSelectors(scale, selectorsWrapped);
 
                 int subjectWidth = Math.Min(ScaleValue(380, scale),
                     Math.Max(ScaleValue(220, scale), contentWidth * 36 / 100));
@@ -342,12 +349,9 @@ namespace Nowz
             }
         }
 
-        private void ResizeTopSelectors(float scale)
+        private void ResizeTopSelectors(float scale, bool wrap)
         {
             List<Panel> panels = new List<Panel>();
-            int marginWidth = selectorsPanel.Padding.Horizontal;
-            int naturalWidth = 0;
-            int minimumWidth = 0;
 
             foreach (Control control in selectorsPanel.Controls)
             {
@@ -355,17 +359,46 @@ namespace Nowz
                 SelectorLayoutInfo info = panel == null ? null : panel.Tag as SelectorLayoutInfo;
                 if (panel == null || info == null) continue;
                 panels.Add(panel);
+            }
+
+            selectorsPanel.WrapContents = wrap;
+            for (int index = 0; index < panels.Count; index++)
+                selectorsPanel.SetFlowBreak(panels[index], wrap && index == 3);
+
+            if (wrap)
+            {
+                ResizeSelectorGroup(panels, 0, Math.Min(4, panels.Count), scale);
+                if (panels.Count > 4) ResizeSelectorGroup(panels, 4, panels.Count - 4, scale);
+            }
+            else
+            {
+                ResizeSelectorGroup(panels, 0, panels.Count, scale);
+            }
+
+            selectorsPanel.PerformLayout();
+        }
+
+        private void ResizeSelectorGroup(IList<Panel> panels, int start, int count, float scale)
+        {
+            if (count <= 0) return;
+
+            int marginWidth = selectorsPanel.Padding.Horizontal;
+            int naturalWidth = 0;
+            int minimumWidth = 0;
+            for (int index = start; index < start + count; index++)
+            {
+                Panel panel = panels[index];
+                SelectorLayoutInfo info = (SelectorLayoutInfo)panel.Tag;
                 marginWidth += panel.Margin.Horizontal;
                 naturalWidth += ScaleValue(info.NaturalPanelWidth, scale);
                 minimumWidth += ScaleValue(info.MinimumPanelWidth, scale);
             }
 
             int available = Math.Max(0, selectorsPanel.ClientSize.Width - marginWidth);
-            selectorsPanel.WrapContents = false;
             int usable = Math.Min(available, naturalWidth);
             int remaining = usable;
 
-            for (int index = 0; index < panels.Count; index++)
+            for (int index = start; index < start + count; index++)
             {
                 Panel panel = panels[index];
                 SelectorLayoutInfo info = (SelectorLayoutInfo)panel.Tag;
@@ -388,13 +421,12 @@ namespace Nowz
                     panelWidth = minimumWidth == 0 ? 1 : available * scaledMinimum / minimumWidth;
                 }
 
-                if (index == panels.Count - 1) panelWidth = Math.Max(1, remaining);
+                if (index == start + count - 1) panelWidth = Math.Max(1, remaining);
                 panel.Width = panelWidth;
-                info.ComboBox.Width = Math.Max(ScaleValue(55, scale), panel.ClientSize.Width - ScaleValue(10, scale));
+                info.ComboBox.Width = Math.Max(ScaleValue(45, scale),
+                    panel.ClientSize.Width - ScaleValue(10, scale));
                 remaining -= panelWidth;
             }
-
-            selectorsPanel.PerformLayout();
         }
 
         private void ScheduleRelayout()
@@ -686,6 +718,7 @@ namespace Nowz
             feedbackLabel.Text = "预览";
             feedbackLabel.ForeColor = Color.FromArgb(107, 114, 128);
             Show();
+            ApplyResponsiveSize(area);
             ClearSelectorHighlights();
             Activate();
             BringToFront();
@@ -696,10 +729,39 @@ namespace Nowz
             BeginInvoke(new Action(delegate
             {
                 Rectangle currentArea = Screen.FromPoint(Cursor.Position).WorkingArea;
+                ApplyResponsiveSize(currentArea);
                 RelayoutForCurrentSize();
                 PositionPopup(currentArea);
                 ClearSelectorHighlights();
             }));
+        }
+
+        private void ApplyResponsiveSize(Rectangle area)
+        {
+            float dpiScale = CurrentDpiScale();
+            int screenMargin = ScaleValue(12, dpiScale);
+            int availableWidth = Math.Max(1, area.Width - (screenMargin * 2));
+            int desiredWidth = ScaleValue(NormalLogicalWidth, dpiScale);
+            int responsiveWidth = Math.Min(desiredWidth, availableWidth);
+            float logicalWidth = responsiveWidth / dpiScale;
+            bool shouldWrap = logicalWidth < WrapThresholdLogicalWidth;
+            int responsiveHeight = ScaleValue(
+                shouldWrap ? WrappedLogicalHeight : NormalLogicalHeight, dpiScale);
+
+            selectorsWrapped = shouldWrap;
+            if (ClientSize.Width != responsiveWidth || ClientSize.Height != responsiveHeight)
+                ClientSize = new Size(responsiveWidth, responsiveHeight);
+            RelayoutForCurrentSize();
+        }
+
+        private float CurrentDpiScale()
+        {
+            if (IsHandleCreated)
+            {
+                uint dpi = GetDpiForWindow(Handle);
+                if (dpi > 0) return Math.Max(0.5f, dpi / 96f);
+            }
+            return Math.Max(0.5f, CurrentAutoScaleDimensions.Width / 96f);
         }
 
         private void ClearSelectorHighlights()
@@ -902,5 +964,8 @@ namespace Nowz
 
         [DllImport("user32.dll")]
         private static extern IntPtr SendMessage(IntPtr windowHandle, int message, IntPtr wParam, IntPtr lParam);
+
+        [DllImport("user32.dll")]
+        private static extern uint GetDpiForWindow(IntPtr windowHandle);
     }
 }

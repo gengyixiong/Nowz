@@ -33,7 +33,8 @@ Nowz stays in the Windows system tray between uses. Its default hotkey is `Ctrl+
 
 ## Features
 
-- Compact two-row interface designed for quick keyboard and mouse use
+- Compact naming bar designed for quick keyboard and mouse use
+- Responsive selector layout: one row on normal screens and two rows on narrow displays
 - Per-monitor DPI support for Windows display scaling from 100% to 200% and beyond
 - Draggable handle on the left edge for repositioning the popup
 - Editable dropdowns with built-in defaults, one-time values, and saved custom options

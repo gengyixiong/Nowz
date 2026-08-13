@@ -23,6 +23,7 @@ namespace Nowz.Tests
                     RenderMainVariant(96);
                     RenderMainVariant(144);
                     RenderMainVariant(192);
+                    RenderNarrowVariant();
                     RenderSettingsVariant(96);
                     RenderSettingsVariant(144);
                     RenderSettingsVariant(192);
@@ -41,8 +42,11 @@ namespace Nowz.Tests
                     Application.DoEvents();
                     Assert(form.Visible, "The naming window should be visible after ShowPopup().");
                     Rectangle workingArea = Screen.FromPoint(Cursor.Position).WorkingArea;
-                    Assert(form.Left == workingArea.Left + (workingArea.Width - form.Width) / 2,
+                    int expectedLeft = workingArea.Left + Math.Max(0, (workingArea.Width - form.Width) / 2);
+                    Assert(form.Left == expectedLeft,
                         "The naming window should be horizontally centered on the active screen.");
+                    Assert(form.Left >= workingArea.Left && form.Right <= workingArea.Right,
+                        "The naming window should remain inside the active screen.");
                     int expectedBottom = workingArea.Bottom - Math.Max(52, workingArea.Height / 10);
                     Assert(Math.Abs(form.Bottom - expectedBottom) <= 3,
                         "The naming window should appear near the bottom of the active screen (actual=" +
@@ -256,6 +260,36 @@ namespace Nowz.Tests
             }
         }
 
+        private static void RenderNarrowVariant()
+        {
+            AppSettings settings = AppSettings.CreateDefault();
+            using (MainForm form = new MainForm(settings, delegate { }, delegate { }))
+            {
+                form.Show();
+                Application.DoEvents();
+                float scale = Math.Max(0.5f, form.CurrentAutoScaleDimensions.Width / 96f);
+                Rectangle narrowArea = new Rectangle(0, 0,
+                    ScaleValueForTest(800, scale), ScaleValueForTest(900, scale));
+                MethodInfo applyResponsiveSize = typeof(MainForm).GetMethod("ApplyResponsiveSize",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert(applyResponsiveSize != null, "The responsive sizing method is missing.");
+                applyResponsiveSize.Invoke(form, new object[] { narrowArea });
+                Application.DoEvents();
+
+                TextBox subject = GetField<TextBox>(form, "subjectBox");
+                subject.Text = "GstarBIM_完整技术介绍";
+                Application.DoEvents();
+                AssertMainLayout(form, "narrow screen");
+                FlowLayoutPanel selectors = GetField<FlowLayoutPanel>(form, "selectorsPanel");
+                Assert(CountSelectorRows(selectors) == 2,
+                    "A narrow screen should wrap selector fields into exactly two rows.");
+                Assert(form.Width <= narrowArea.Width,
+                    "The responsive naming window should fit the narrow screen width.");
+                SaveRender(form, "Nowz.UI-Narrow.png");
+                form.Hide();
+            }
+        }
+
         private static void RenderSettingsVariant(int targetDpi)
         {
             using (Icon icon = IconFactory.CreateTrayIcon())
@@ -274,7 +308,8 @@ namespace Nowz.Tests
 
         private static void ScaleToDpi(Form form, int targetDpi)
         {
-            float factor = targetDpi / (float)form.DeviceDpi;
+            float currentDpi = Math.Max(96f, form.CurrentAutoScaleDimensions.Width);
+            float factor = targetDpi / currentDpi;
             if (Math.Abs(factor - 1f) > 0.001f)
             {
                 form.Scale(new SizeF(factor, factor));
@@ -301,6 +336,11 @@ namespace Nowz.Tests
             Assert(File.Exists(path), "The DPI render should be created: " + fileName);
         }
 
+        private static int ScaleValueForTest(int logicalValue, float scale)
+        {
+            return (int)Math.Round(logicalValue * scale, MidpointRounding.AwayFromZero);
+        }
+
         private static void AssertMainLayout(MainForm form, string scaleName)
         {
             Panel dragHandle = GetField<Panel>(form, "dragHandlePanel");
@@ -313,13 +353,18 @@ namespace Nowz.Tests
             Label feedback = GetField<Label>(form, "feedbackLabel");
             Button copy = GetField<Button>(form, "copyButton");
 
-            float layoutScale = Math.Max(0.5f, subjectPanel.Top / 60f);
-            int compactHeightLimit = (int)Math.Ceiling(150 * layoutScale);
+            int selectorRows = CountSelectorRows(selectors);
+            Panel firstSelector = selectors.Controls.Count == 0 ? null : selectors.Controls[0] as Panel;
+            float layoutScale = firstSelector == null ? 1f : Math.Max(0.5f, firstSelector.Height / 48f);
+            int compactHeightLimit = (int)Math.Ceiling((selectorRows == 2 ? 190 : 150) * layoutScale);
             Assert(form.ClientSize.Height <= compactHeightLimit,
                 scaleName + ": the naming window is not compact enough (height=" + form.ClientSize.Height + ").");
-            Assert(form.ClientSize.Width >= form.ClientSize.Height * 5,
+            double minimumAspectRatio = selectorRows == 2 ? 3.5 : 5.0;
+            Assert(form.ClientSize.Width >= form.ClientSize.Height * minimumAspectRatio,
                 scaleName + ": the naming window should be a long, thin strip (size=" +
                 form.ClientSize + ").");
+            Assert(selectorRows == 1 || selectorRows == 2,
+                scaleName + ": selector fields should use one or two rows.");
             Assert(dragHandle.Left == 0 && dragHandle.Top == 0 && dragHandle.Height == form.ClientSize.Height,
                 scaleName + ": the drag handle should occupy the left edge.");
             Assert(dragHandle.Cursor == Cursors.SizeAll,
@@ -328,6 +373,10 @@ namespace Nowz.Tests
                 scaleName + ": the drag handler is missing.");
             Assert(dragHandle.Right <= header.Left, scaleName + ": drag handle overlaps the title.");
             Assert(header.Right <= selectors.Left, scaleName + ": title overlaps selectors.");
+            foreach (Control titleControl in header.Controls)
+                Assert(titleControl.Right <= header.ClientSize.Width && titleControl.Bottom <= header.ClientSize.Height,
+                    scaleName + ": the Nowz title is clipped (title=" + titleControl.Bounds +
+                    ", header=" + header.ClientSize + ").");
             Assert(selectors.Bottom <= subjectPanel.Top, scaleName + ": selectors overlap subject (selectors=" +
                 selectors.Bounds + ", subject=" + subjectPanel.Bounds + ").");
             Assert(subjectPanel.Top == previewPanel.Top, scaleName + ": subject and preview rows should align.");
@@ -339,12 +388,27 @@ namespace Nowz.Tests
                 if (control is Label) subjectLabel = (Label)control;
             Assert(subjectLabel != null && subjectLabel.Bottom <= subject.Top,
                 scaleName + ": subject label overlaps its text box.");
+            Assert(subject.Right <= subjectPanel.ClientSize.Width && subject.Bottom <= subjectPanel.ClientSize.Height,
+                scaleName + ": the subject input is clipped.");
 
             Assert(feedback.Bottom <= preview.Top, scaleName + ": feedback overlaps generated filename.");
             Assert(preview.Right <= copy.Left, scaleName + ": generated filename overlaps Copy button.");
+            Assert(copy.Right <= previewPanel.ClientSize.Width && copy.Bottom <= previewPanel.ClientSize.Height,
+                scaleName + ": the Copy button is clipped.");
 
             AssertSelectorRows(selectors, scaleName);
-            Assert(selectors.Controls.Count == 7, scaleName + ": all seven selector fields should share the top row.");
+            Assert(selectors.Controls.Count == 7, scaleName + ": all seven selector fields should be visible.");
+        }
+
+        private static int CountSelectorRows(FlowLayoutPanel flow)
+        {
+            List<int> rows = new List<int>();
+            foreach (Control control in flow.Controls)
+            {
+                if (rows.Contains(control.Top)) continue;
+                rows.Add(control.Top);
+            }
+            return rows.Count;
         }
 
         private static void AssertSelectorRows(FlowLayoutPanel flow, string scaleName)
@@ -362,6 +426,12 @@ namespace Nowz.Tests
                 }
                 Assert(label != null && combo != null && label.Bottom <= combo.Top,
                     scaleName + ": a selector label overlaps its dropdown.");
+                Assert(panel.Bottom <= flow.ClientSize.Height,
+                    scaleName + ": a selector row is clipped by its container.");
+                Assert(label.Right <= panel.ClientSize.Width && label.Bottom <= panel.ClientSize.Height,
+                    scaleName + ": a selector label is clipped.");
+                Assert(combo.Right <= panel.ClientSize.Width && combo.Bottom <= panel.ClientSize.Height,
+                    scaleName + ": a selector dropdown is clipped.");
             }
         }
 
