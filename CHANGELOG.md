@@ -2,6 +2,12 @@
 
 This project follows Semantic Versioning.
 
+## [0.2.3] - 2026-08-13
+
+### Fixed
+
+- Completed responsive narrow-screen coverage using the Windows runner's real screen bounds.
+
 ## [0.2.2] - 2026-08-13
 
 ### Fixed
