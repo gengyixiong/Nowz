@@ -2,10 +2,12 @@
 
 ## Supported versions
 
-当前仅维护最新发布版本。
+Only the latest released version is currently maintained.
 
 ## Reporting a vulnerability
 
-请通过代码托管平台的私密安全报告功能联系维护者，不要在公开 Issue 中披露尚未修复的漏洞。报告中请提供影响范围、复现步骤和建议修复方向，但不要包含真实业务文件或敏感数据。
+Please use GitHub's private vulnerability reporting feature. Do not disclose an unpatched vulnerability in a public issue.
 
-Nowz 的设计边界是：不读取用户文件、不监控剪贴板、不联网，所有设置仅保存在当前用户的本地配置目录。任何改变这些边界的提交都应经过明确的安全与隐私审查。
+Include the affected scope, reproduction steps, and a suggested remediation when possible. Do not include real business files, filenames, configuration data, or other sensitive information.
+
+Nowz is designed around strict boundaries: it does not read user files, monitor the clipboard, or connect to the network, and it stores settings only in the current user's local profile. Any contribution that changes these boundaries requires an explicit security and privacy review.

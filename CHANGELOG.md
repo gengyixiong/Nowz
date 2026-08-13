@@ -1,35 +1,35 @@
 # Changelog
 
-版本格式遵循 Semantic Versioning。
+This project follows Semantic Versioning.
 
 ## [0.2.0] - 2026-08-13
 
 ### Changed
 
-- 主窗口改为紧凑的双行长条布局，在高 DPI 屏幕上仍保持字段清晰且不重叠；
-- 左侧加入双线拖拽区，可以按住后移动窗口，位置会在本次运行期间保留；
-- 分类、受众、场景与语言更新为新的标准选项；
-- 自定义主题中的下划线现在会原样保留，只有 Windows 真正禁止的文件名字符才会被替换。
+- Reworked the main window into a compact two-row naming bar that remains clear on high-DPI displays.
+- Added a double-line drag handle on the left edge and remembered its position for the current session.
+- Updated the built-in category, audience, scenario, and language vocabularies.
+- Preserved underscores in custom subjects while continuing to replace characters that Windows prohibits in filenames.
 
 ## [0.1.1] - 2026-08-13
 
 ### Fixed
 
-- 修复 Windows 125%、150%、175% 和 200% 显示缩放下字体与控件重叠的问题；
-- 主窗口和设置页改用 Per-Monitor V2 DPI 自动缩放；
-- 高 DPI 自动化测试现在加载与正式程序相同的 manifest，并检查关键控件边界。
+- Fixed overlapping text and controls at 125%, 150%, 175%, and 200% Windows display scaling.
+- Enabled Per-Monitor V2 DPI scaling for the main window and settings dialog.
+- Made DPI layout tests load the same manifest as the production application and validate key control boundaries.
 
 ## [0.1.0] - 2026-08-13
 
 ### Added
 
-- Windows 托盘常驻与单实例运行；
-- 可自定义的全局快捷键；
-- 开机自动启动设置；
-- 状态、时间、分类、受众、场景、主题、语言和版本字段；
-- 分类到默认受众、默认场景和常用场景的联动；
-- 一次性自定义选项与长期常用选项；
-- 文件名实时预览、合法性修正和剪贴板复制；
-- Copy 后自动隐藏及键盘操作；
-- 本地 JSON 设置存储；
-- 无第三方依赖的构建与烟雾测试脚本。
+- Windows system tray operation and single-instance behavior.
+- Customizable global hotkey.
+- Optional launch at Windows sign-in.
+- Status, date, category, audience, scenario, subject, language, and version fields.
+- Category-linked default audiences, scenarios, and common scenario options.
+- One-time custom values and reusable saved options.
+- Live filename preview, safe character normalization, and clipboard copy.
+- Automatic hiding after copy and keyboard shortcuts.
+- Local JSON settings storage.
+- Dependency-free build and smoke-test scripts.

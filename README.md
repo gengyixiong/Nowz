@@ -1,110 +1,118 @@
 # Nowz
 
-Nowz 是一个轻量的 Windows 托盘文件名生成器。按下全局快捷键，在屏幕下方选择命名字段并填写主题；复制后窗口会自动隐藏，随后可在资源管理器中通过 `Ctrl+V` 粘贴名称。
+**A lightweight Windows tool for generating standardized, searchable filenames.**
 
-Nowz 只生成文本并写入剪贴板，不读取、移动、修改或重命名任何文件。
+[![Build](https://github.com/gengyixiong/Nowz/actions/workflows/build.yml/badge.svg)](https://github.com/gengyixiong/Nowz/actions/workflows/build.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/gengyixiong/Nowz)](https://github.com/gengyixiong/Nowz/releases/latest)
 
-## 功能
+![Nowz filename generator](docs/nowz-screenshot.png)
 
-- 常驻 Windows 系统托盘，不占用任务栏；
-- 默认使用 `Ctrl + Alt + N` 唤出，支持在设置中重新录制；
-- 可选的开机自动启动；
-- 状态、时间、分类、受众、场景、语言和版本字段；
-- 紧凑长条界面，按住窗口左侧双线区域即可拖动；
-- 分类自动联动默认受众与常用场景；
-- 下拉框支持直接输入一次性自定义值；
-- 右键下拉框可将当前值保存为常用项或移除自定义项；
-- 实时预览并自动修正 Windows 文件名非法字符；
-- `Enter` 复制并自动隐藏，`Esc` 直接隐藏；
-- 默认只复制文件名主体，不包含扩展名；
-- 所有设置保存在本机，不联网、不上传数据。
+## Why Nowz?
 
-## 直接使用
+Files are often named casually: `report.docx`, `final.pptx`, or `proposal-v2.pdf`. Copies with the same name then end up scattered across different folders. A desktop search tool may find every copy, but the filename still does not tell you what each file contains, who it is for, or where it should be used. You have to open them one by one.
 
-打开 [`dist/Nowz.exe`](dist/Nowz.exe)。首次手动启动时会显示命名窗口；以后程序会常驻托盘。
+Nowz solves this by turning a small set of meaningful fields into a consistent filename. At a glance, you can understand a file's status, date, category, audience, scenario, subject, language, and version. Structured names also make searches in Windows Explorer or [Everything](https://www.voidtools.com/) faster and more precise.
 
-当前开源构建没有商业代码签名证书。Windows 首次运行时可能显示 Microsoft Defender SmartScreen 提示；可以选择“更多信息”并核对发布包内的 `SHA256SUMS.txt` 后运行。不要从无法确认来源的位置下载可执行文件。
-
-基本流程：
-
-1. 按 `Ctrl + Alt + N`；
-2. 选择字段并输入主题；
-3. 点击 `Copy` 或按 `Enter`；
-4. 在资源管理器中右键重命名或按 `F2`；
-5. 按 `Ctrl + V` 粘贴。
-
-右键托盘图标可以打开 Nowz、进入设置或退出程序。设置页目前只有两个选项：
-
-- 登录 Windows 后自动启动；
-- 自定义全局快捷键。
-
-如果新快捷键已被其他程序占用，Nowz 会拒绝保存并继续使用原快捷键。
-
-## 命名格式
-
-```text
-【状态】_时间_分类_受众_场景_主题[_语言][_版本]
-```
-
-示例：
+For example:
 
 ```text
 【草稿】_20260813_产品资料_通用_功能需求_GstarBIM_完整技术介绍_中文_v0.1
 ```
 
-语言和版本可以留空；其他字段和主题为必填项。下划线是合法字符，会在主题中原样保留。每个下拉框均可直接输入一次性值。需要长期保留时，右键该下拉框并选择“保存当前值为常用选项”。
+Even without opening the file, the name communicates its purpose and context.
 
-内置标准选项为：
+## How it works
 
-- 分类：产品资料、演示案例、市场品牌、汇报报告、人财行政；
-- 受众：通用、客户、代理商；
-- 场景：解决方案、功能需求、竞品分析、产品Bug、学习、投标、成功故事；
-- 语言：中文、EN、其他。
+1. Press the global hotkey to open the compact naming bar.
+2. Choose values from the dropdown fields and type a subject.
+3. Click **Copy** or press `Enter`; Nowz copies the generated name and hides itself.
+4. Rename a file in Explorer and press `Ctrl+V`.
 
-## 本地数据
+Nowz stays in the Windows system tray between uses. Its default hotkey is `Ctrl+Alt+N`, and both the hotkey and launch-at-login behavior can be changed from **Settings** in the tray menu.
 
-Nowz 的设置与自定义选项位于：
+## Features
+
+- Compact two-row interface designed for quick keyboard and mouse use
+- Per-monitor DPI support for Windows display scaling from 100% to 200% and beyond
+- Draggable handle on the left edge for repositioning the popup
+- Editable dropdowns with built-in defaults, one-time values, and saved custom options
+- Category-based default audience and scenario selection
+- Real-time filename preview
+- Safe normalization of characters that Windows does not allow in filenames
+- Preserves valid characters such as underscores
+- `Enter` to copy and hide; `Esc` to hide without copying
+- Optional launch at Windows sign-in
+- Customizable global hotkey
+- Local-only settings with no telemetry, ads, or network requirement
+- No file access: Nowz only generates text and writes it to the clipboard
+
+## Naming structure
+
+```text
+【Status】_Date_Category_Audience_Scenario_Subject[_Language][_Version]
+```
+
+Language and version are optional. Every dropdown also accepts a one-time custom value. Right-click a dropdown to save its current value as a reusable option.
+
+The current built-in vocabulary is Chinese-first:
+
+- **Category:** 产品资料, 演示案例, 市场品牌, 汇报报告, 人财行政
+- **Audience:** 通用, 客户, 代理商
+- **Scenario:** 解决方案, 功能需求, 竞品分析, 产品Bug, 学习, 投标, 成功故事
+- **Language:** 中文, EN, 其他
+
+Translations and improvements to the built-in naming vocabulary are welcome through pull requests.
+
+## Use cases
+
+Nowz is useful for people and teams who work with large collections of:
+
+- product documentation and feature requirements;
+- customer presentations, demos, and success stories;
+- sales proposals, bids, and solution documents;
+- market research and competitive analysis;
+- reports, administrative files, and learning materials;
+- any files that need to remain understandable outside their original folder.
+
+## Download
+
+Download the latest Windows package from [GitHub Releases](https://github.com/gengyixiong/Nowz/releases/latest). Nowz supports Windows 10 and Windows 11 and targets .NET Framework 4.8.
+
+This open-source build is not commercially code-signed, so Microsoft Defender SmartScreen may show a warning the first time it runs. Verify `Nowz.exe` against the included `SHA256SUMS.txt` before continuing.
+
+## Privacy and local data
+
+Nowz does not read, move, modify, or rename your files. It does not monitor the clipboard; it only writes the generated filename when you ask it to copy. Settings and custom options are stored locally at:
 
 ```text
 %LOCALAPPDATA%\Nowz\settings.json
 ```
 
-启用开机启动后，Nowz 只在当前 Windows 用户的启动项中登记：
+When launch-at-login is enabled, Nowz adds an entry for the current user at:
 
 ```text
 HKCU\Software\Microsoft\Windows\CurrentVersion\Run
 ```
 
-该操作不需要管理员权限。
+No administrator permission is required.
 
-## 从源码构建
+## Build from source
 
-系统要求：Windows 10/11，.NET Framework 4.8。项目不使用第三方 NuGet 包。
+Requirements: Windows 10 or 11 and .NET Framework 4.8. The project has no third-party NuGet dependencies.
 
-双击 `build.cmd`，或在 PowerShell 中运行：
+Double-click `build.cmd`, or run:
 
 ```powershell
 .\build.ps1
 ```
 
-构建脚本会：
+The build compiles Nowz, runs smoke tests and DPI layout tests, writes `dist/Nowz.exe`, and creates a release archive under `releases/`.
 
-1. 生成 Nowz 图标；
-2. 编译应用；
-3. 编译并运行烟雾测试；
-4. 生成 `dist/Nowz.exe`；
-5. 生成 `releases/Nowz-0.2.0-windows.zip`。
+## Contributing
 
-本仓库使用 Windows 自带的 .NET Framework C# 编译器，因此无需安装 Node.js、Python 或第三方依赖。也可以使用 Visual Studio 打开 `Nowz.csproj`。
+Bug fixes, translations, naming-vocabulary ideas, accessibility improvements, and UI refinements are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 
-发布包中的完整性校验可以通过 PowerShell 验证：
+## License
 
-```powershell
-Get-FileHash .\Nowz.exe -Algorithm SHA256
-```
-
-其结果应与 `SHA256SUMS.txt` 中的值一致。
-
-## 开源许可
-
-Nowz 使用 [MIT License](LICENSE)。贡献方式参见 [CONTRIBUTING.md](CONTRIBUTING.md)，安全问题报告方式参见 [SECURITY.md](SECURITY.md)。
+Nowz is available under the [MIT License](LICENSE).
