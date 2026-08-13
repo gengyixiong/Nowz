@@ -313,16 +313,29 @@ namespace Nowz.Tests
             if (Math.Abs(factor - 1f) > 0.001f)
             {
                 form.Scale(new SizeF(factor, factor));
-                form.PerformLayout();
-                MainForm mainForm = form as MainForm;
-                if (mainForm != null)
-                {
-                    MethodInfo relayout = typeof(MainForm).GetMethod("RelayoutForCurrentSize",
-                        BindingFlags.Instance | BindingFlags.NonPublic);
-                    if (relayout != null) relayout.Invoke(mainForm, null);
-                }
-                Application.DoEvents();
             }
+
+            float targetScale = targetDpi / 96f;
+            MainForm mainForm = form as MainForm;
+            if (mainForm != null)
+            {
+                FieldInfo wrapped = typeof(MainForm).GetField("selectorsWrapped",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                if (wrapped != null) wrapped.SetValue(mainForm, false);
+                mainForm.ClientSize = new Size(
+                    ScaleValueForTest(1120, targetScale), ScaleValueForTest(118, targetScale));
+                MethodInfo relayout = typeof(MainForm).GetMethod("RelayoutForCurrentSize",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                if (relayout != null) relayout.Invoke(mainForm, null);
+            }
+            else if (form is SettingsForm)
+            {
+                form.ClientSize = new Size(
+                    ScaleValueForTest(430, targetScale), ScaleValueForTest(255, targetScale));
+            }
+
+            form.PerformLayout();
+            Application.DoEvents();
         }
 
         private static void SaveRender(Form form, string fileName)

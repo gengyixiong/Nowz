@@ -2,6 +2,12 @@
 
 This project follows Semantic Versioning.
 
+## [0.2.2] - 2026-08-13
+
+### Fixed
+
+- Made DPI layout simulations independent of the CI runner's physical screen width.
+
 ## [0.2.1] - 2026-08-13
 
 ### Fixed
