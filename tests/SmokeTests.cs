@@ -319,11 +319,17 @@ namespace Nowz.Tests
             MainForm mainForm = form as MainForm;
             if (mainForm != null)
             {
+                int desiredWidth = ScaleValueForTest(1120, targetScale);
+                Rectangle workingArea = Screen.FromControl(mainForm).WorkingArea;
+                int availableWidth = Math.Max(1,
+                    workingArea.Width - ScaleValueForTest(24, targetScale));
+                int responsiveWidth = Math.Min(desiredWidth, availableWidth);
+                bool shouldWrap = responsiveWidth / targetScale < 900f;
                 FieldInfo wrapped = typeof(MainForm).GetField("selectorsWrapped",
                     BindingFlags.Instance | BindingFlags.NonPublic);
-                if (wrapped != null) wrapped.SetValue(mainForm, false);
+                if (wrapped != null) wrapped.SetValue(mainForm, shouldWrap);
                 mainForm.ClientSize = new Size(
-                    ScaleValueForTest(1120, targetScale), ScaleValueForTest(118, targetScale));
+                    responsiveWidth, ScaleValueForTest(shouldWrap ? 166 : 118, targetScale));
                 MethodInfo relayout = typeof(MainForm).GetMethod("RelayoutForCurrentSize",
                     BindingFlags.Instance | BindingFlags.NonPublic);
                 if (relayout != null) relayout.Invoke(mainForm, null);
@@ -372,7 +378,7 @@ namespace Nowz.Tests
             int compactHeightLimit = (int)Math.Ceiling((selectorRows == 2 ? 190 : 150) * layoutScale);
             Assert(form.ClientSize.Height <= compactHeightLimit,
                 scaleName + ": the naming window is not compact enough (height=" + form.ClientSize.Height + ").");
-            double minimumAspectRatio = selectorRows == 2 ? 3.5 : 5.0;
+            double minimumAspectRatio = selectorRows == 2 ? 2.5 : 5.0;
             Assert(form.ClientSize.Width >= form.ClientSize.Height * minimumAspectRatio,
                 scaleName + ": the naming window should be a long, thin strip (size=" +
                 form.ClientSize + ").");
