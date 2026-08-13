@@ -57,12 +57,28 @@ namespace Nowz.Tests
                     ComboBox category = GetField<ComboBox>(form, "categoryBox");
                     ComboBox audience = GetField<ComboBox>(form, "audienceBox");
                     ComboBox scenario = GetField<ComboBox>(form, "scenarioBox");
+                    ComboBox language = GetField<ComboBox>(form, "languageBox");
                     Label preview = GetField<Label>(form, "previewBox");
+                    Label feedback = GetField<Label>(form, "feedbackLabel");
 
-                    subject.Text = "GstarBIM/完整技术介绍";
+                    AssertItems(category, new[] { "产品资料", "演示案例", "市场品牌", "汇报报告", "人财行政" });
+                    AssertItems(audience, new[] { "通用", "客户", "代理商" });
+                    AssertItems(scenario, new[] { "解决方案", "功能需求", "竞品分析", "产品Bug", "学习", "投标", "成功故事" });
+                    AssertItems(language, new[] { "中文", "EN", "其他" });
+
+                    subject.Text = "GstarBIM_完整技术介绍";
                     Application.DoEvents();
-                    Assert(preview.Text.Contains("GstarBIM-完整技术介绍"), "Invalid filename characters should be normalized.");
+                    Assert(preview.Text.Contains("GstarBIM_完整技术介绍"), "Underscores should remain unchanged.");
+                    Assert(feedback.Text == "预览（不含扩展名）", "An underscore should not trigger an invalid-character warning.");
                     Assert(preview.Text.StartsWith("【草稿】_"), "The default status should be included.");
+
+                    subject.Text = "GstarBIM_完整/技术介绍";
+                    Application.DoEvents();
+                    Assert(preview.Text.Contains("GstarBIM_完整-技术介绍"), "Windows-invalid characters should still be normalized.");
+                    Assert(feedback.Text.Contains("Windows 非法字符"), "A real invalid character should show a correction notice.");
+
+                    subject.Text = "GstarBIM_完整技术介绍";
+                    Application.DoEvents();
 
                     string renderPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Nowz.UI-Smoke.png");
                     using (Bitmap render = new Bitmap(form.Width, form.Height))
@@ -72,12 +88,12 @@ namespace Nowz.Tests
                     }
                     Assert(File.Exists(renderPath), "The UI smoke render should be created.");
 
-                    category.Text = "技术支持";
+                    category.Text = "演示案例";
                     MethodInfo applyCategory = typeof(MainForm).GetMethod("ApplyCategoryDefaults",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     applyCategory.Invoke(form, null);
-                    Assert(audience.Text == "客户", "Technical support should default to the customer audience.");
-                    Assert(scenario.Text == "问题复现", "Technical support should default to problem reproduction.");
+                    Assert(audience.Text == "客户", "Demo cases should default to the customer audience.");
+                    Assert(scenario.Text == "成功故事", "Demo cases should default to success stories.");
 
                     audience.Text = "专业顾问";
                     MethodInfo saveOption = typeof(MainForm).GetMethod("SaveCustomOption",
@@ -87,11 +103,11 @@ namespace Nowz.Tests
                         "A typed value should be saveable as a long-term option.");
                     audience.Text = "客户";
 
-                    subject.Text = "GstarBIM-IFC4.3导入坐标错误";
+                    subject.Text = "GstarBIM_客户成功案例";
                     MethodInfo copyName = typeof(MainForm).GetMethod("CopyName",
                         BindingFlags.Instance | BindingFlags.NonPublic);
                     copyName.Invoke(form, null);
-                    Assert(copiedName != null && copiedName.Contains("技术支持_客户_问题复现"),
+                    Assert(copiedName != null && copiedName.Contains("演示案例_客户_成功故事_GstarBIM_客户成功案例"),
                         "Copy should produce the current generated filename.");
                     Assert(saveCalled, "Copy should persist the most recent selections.");
                     Assert(subject.Text == string.Empty, "Copy should clear the subject for the next filename.");
@@ -167,6 +183,17 @@ namespace Nowz.Tests
                 Assert(startupCommand == "\"C:\\Apps\\Nowz.exe\" --background",
                     "The Windows startup command should launch Nowz in background mode.");
 
+                AppSettings legacy = AppSettings.CreateDefault();
+                legacy.LastCategory = "工作行政";
+                legacy.LastAudience = "内部";
+                legacy.LastScenario = "经营绩效";
+                legacy.LastLanguage = "ZH";
+                legacy.EnsureValid();
+                Assert(legacy.LastCategory == "人财行政", "Legacy work-administration settings should migrate.");
+                Assert(legacy.LastAudience == "通用", "Legacy audiences should migrate to the new standard list.");
+                Assert(legacy.LastScenario == "学习", "Legacy scenarios should migrate to the category default.");
+                Assert(legacy.LastLanguage == "中文", "Legacy ZH should migrate to Chinese.");
+
                 string tempDirectory = Path.Combine(Path.GetTempPath(), "Nowz.Tests." + Guid.NewGuid().ToString("N"));
                 try
                 {
@@ -203,6 +230,15 @@ namespace Nowz.Tests
             return value;
         }
 
+        private static void AssertItems(ComboBox box, string[] expected)
+        {
+            Assert(box.Items.Count == expected.Length,
+                "Unexpected option count for " + box.Name + ": " + box.Items.Count + ".");
+            for (int index = 0; index < expected.Length; index++)
+                Assert(string.Equals(Convert.ToString(box.Items[index]), expected[index], StringComparison.Ordinal),
+                    "Unexpected option at index " + index + ": " + box.Items[index] + ".");
+        }
+
         private static void RenderMainVariant(int targetDpi)
         {
             AppSettings settings = AppSettings.CreateDefault();
@@ -212,7 +248,7 @@ namespace Nowz.Tests
                 Application.DoEvents();
                 ScaleToDpi(form, targetDpi);
                 TextBox subject = GetField<TextBox>(form, "subjectBox");
-                subject.Text = "GstarBIM-完整技术介绍";
+                subject.Text = "GstarBIM_完整技术介绍";
                 Application.DoEvents();
                 AssertMainLayout(form, targetDpi + " DPI");
                 SaveRender(form, "Nowz.UI-" + targetDpi + ".png");
@@ -267,23 +303,35 @@ namespace Nowz.Tests
 
         private static void AssertMainLayout(MainForm form, string scaleName)
         {
+            Panel dragHandle = GetField<Panel>(form, "dragHandlePanel");
             Panel header = GetField<Panel>(form, "headerPanel");
             FlowLayoutPanel selectors = GetField<FlowLayoutPanel>(form, "selectorsPanel");
             Panel subjectPanel = GetField<Panel>(form, "subjectPanel");
-            Panel optionalPanel = GetField<Panel>(form, "optionalPanel");
             Panel previewPanel = GetField<Panel>(form, "previewPanel");
             TextBox subject = GetField<TextBox>(form, "subjectBox");
             Label preview = GetField<Label>(form, "previewBox");
             Label feedback = GetField<Label>(form, "feedbackLabel");
             Button copy = GetField<Button>(form, "copyButton");
 
-            Assert(header.Bottom <= selectors.Top, scaleName + ": header overlaps selectors.");
+            float layoutScale = Math.Max(0.5f, subjectPanel.Top / 60f);
+            int compactHeightLimit = (int)Math.Ceiling(150 * layoutScale);
+            Assert(form.ClientSize.Height <= compactHeightLimit,
+                scaleName + ": the naming window is not compact enough (height=" + form.ClientSize.Height + ").");
+            Assert(form.ClientSize.Width >= form.ClientSize.Height * 5,
+                scaleName + ": the naming window should be a long, thin strip (size=" +
+                form.ClientSize + ").");
+            Assert(dragHandle.Left == 0 && dragHandle.Top == 0 && dragHandle.Height == form.ClientSize.Height,
+                scaleName + ": the drag handle should occupy the left edge.");
+            Assert(dragHandle.Cursor == Cursors.SizeAll,
+                scaleName + ": the drag handle should provide a move cursor.");
+            Assert(typeof(MainForm).GetMethod("BeginWindowDrag", BindingFlags.Instance | BindingFlags.NonPublic) != null,
+                scaleName + ": the drag handler is missing.");
+            Assert(dragHandle.Right <= header.Left, scaleName + ": drag handle overlaps the title.");
+            Assert(header.Right <= selectors.Left, scaleName + ": title overlaps selectors.");
             Assert(selectors.Bottom <= subjectPanel.Top, scaleName + ": selectors overlap subject (selectors=" +
                 selectors.Bounds + ", subject=" + subjectPanel.Bounds + ").");
-            Assert(subjectPanel.Bottom <= optionalPanel.Top, scaleName + ": subject overlaps optional fields (subject=" +
-                subjectPanel.Bounds + ", optional=" + optionalPanel.Bounds + ").");
-            Assert(optionalPanel.Bottom <= previewPanel.Top, scaleName + ": optional fields overlap preview (optional=" +
-                optionalPanel.Bounds + ", preview=" + previewPanel.Bounds + ").");
+            Assert(subjectPanel.Top == previewPanel.Top, scaleName + ": subject and preview rows should align.");
+            Assert(subjectPanel.Right <= previewPanel.Left, scaleName + ": subject overlaps preview.");
             Assert(previewPanel.Bottom <= form.ClientSize.Height, scaleName + ": preview is clipped by the window.");
 
             Label subjectLabel = null;
@@ -296,11 +344,7 @@ namespace Nowz.Tests
             Assert(preview.Right <= copy.Left, scaleName + ": generated filename overlaps Copy button.");
 
             AssertSelectorRows(selectors, scaleName);
-            foreach (Control control in optionalPanel.Controls)
-            {
-                FlowLayoutPanel flow = control as FlowLayoutPanel;
-                if (flow != null) AssertSelectorRows(flow, scaleName);
-            }
+            Assert(selectors.Controls.Count == 7, scaleName + ": all seven selector fields should share the top row.");
         }
 
         private static void AssertSelectorRows(FlowLayoutPanel flow, string scaleName)

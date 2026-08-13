@@ -84,32 +84,21 @@ namespace Nowz
     internal static class NamingCatalog
     {
         public static readonly string[] Statuses = { "草稿", "正式", "归档", "废止" };
-        public static readonly string[] Audiences = { "内部", "客户", "代理商", "合作伙伴", "高校", "评审", "公开", "个人", "通用" };
-        public static readonly string[] Languages = { "ZH", "EN", "ZH-EN", "PT", "MS" };
+        public static readonly string[] Audiences = { "通用", "客户", "代理商" };
+        public static readonly string[] Scenarios =
+        {
+            "解决方案", "功能需求", "竞品分析", "产品Bug", "学习", "投标", "成功故事"
+        };
+        public static readonly string[] Languages = { "中文", "EN", "其他" };
         public static readonly string[] Versions = { "v0.1", "v0.2", "v0.3", "v1.0", "v1.1", "v2.0" };
 
         public static readonly CategoryDefinition[] Categories =
         {
-            new CategoryDefinition("产品资料", "客户", "产品介绍",
-                "产品介绍", "功能说明", "技术参数", "产品对比", "产品问答", "发布说明"),
-            new CategoryDefinition("销售商务", "客户", "销售提案",
-                "销售提案", "行业方案", "投标", "报价", "客户需求", "竞品分析", "市场调研", "渠道支持"),
-            new CategoryDefinition("项目交付", "客户", "项目实施",
-                "项目计划", "需求分析", "客户沟通", "项目实施", "阶段汇报", "成果交付", "最终汇报", "复盘总结"),
-            new CategoryDefinition("演示案例", "客户", "现场演示",
-                "现场演示", "演示数据", "案例展示", "功能验证", "演示流程", "效果展示"),
-            new CategoryDefinition("技术支持", "客户", "问题复现",
-                "问题记录", "问题复现", "原因分析", "解决方案", "工单附件", "技术案例", "常见问题"),
-            new CategoryDefinition("培训教育", "代理商", "培训课件",
-                "培训课件", "操作教程", "课程数据", "讲师资料", "练习题", "考试题库", "赛事资料", "教学大纲"),
-            new CategoryDefinition("市场品牌", "公开", "营销宣传",
-                "品牌素材", "营销宣传", "活动物料", "公众号", "视频制作", "会议背景", "PPT模板"),
-            new CategoryDefinition("工作行政", "内部", "经营绩效",
-                "经营绩效", "人事", "招聘", "财务", "合同", "差旅报销", "工作计划", "工作总结", "会议记录"),
-            new CategoryDefinition("原始素材", "内部", "参考素材",
-                "参考素材", "模型", "图纸", "点云", "图片", "视频", "客户原始资料", "外部参考", "测试样本"),
-            new CategoryDefinition("软件工具", "内部", "安装部署",
-                "安装部署", "安装包", "插件", "资源包", "模板", "部署说明", "许可证", "使用说明", "脚本工具")
+            new CategoryDefinition("产品资料", "通用", "功能需求", Scenarios),
+            new CategoryDefinition("演示案例", "客户", "成功故事", Scenarios),
+            new CategoryDefinition("市场品牌", "通用", "成功故事", Scenarios),
+            new CategoryDefinition("汇报报告", "通用", "解决方案", Scenarios),
+            new CategoryDefinition("人财行政", "通用", "学习", Scenarios)
         };
 
         public static CategoryDefinition FindCategory(string name)
@@ -162,9 +151,9 @@ namespace Nowz
             settings.LastStatus = "草稿";
             settings.LastTime = DateTime.Now.ToString("yyyyMMdd");
             settings.LastCategory = "产品资料";
-            settings.LastAudience = "客户";
-            settings.LastScenario = "产品介绍";
-            settings.LastLanguage = "ZH";
+            settings.LastAudience = "通用";
+            settings.LastScenario = "功能需求";
+            settings.LastLanguage = "中文";
             settings.LastVersion = "v0.1";
             return settings;
         }
@@ -173,18 +162,40 @@ namespace Nowz
         {
             if (CustomOptions == null) CustomOptions = new Dictionary<string, List<string>>();
             if (CustomScenarios == null) CustomScenarios = new Dictionary<string, List<string>>();
-            if (string.IsNullOrWhiteSpace(LastStatus)) LastStatus = "草稿";
+            if (!Contains(NamingCatalog.Statuses, LastStatus)) LastStatus = "草稿";
             if (string.IsNullOrWhiteSpace(LastTime)) LastTime = DateTime.Now.ToString("yyyyMMdd");
-            if (string.IsNullOrWhiteSpace(LastCategory)) LastCategory = "产品资料";
-            if (string.IsNullOrWhiteSpace(LastAudience)) LastAudience = "客户";
-            if (string.IsNullOrWhiteSpace(LastScenario)) LastScenario = "产品介绍";
-            if (string.IsNullOrWhiteSpace(LastLanguage)) LastLanguage = "ZH";
+            LastCategory = MigrateCategory(LastCategory);
+            if (!Contains(NamingCatalog.Audiences, LastAudience)) LastAudience = "通用";
+            CategoryDefinition category = NamingCatalog.FindCategory(LastCategory);
+            if (!Contains(NamingCatalog.Scenarios, LastScenario))
+                LastScenario = category == null ? "功能需求" : category.DefaultScenario;
+            if (string.Equals(LastLanguage, "ZH", StringComparison.OrdinalIgnoreCase)) LastLanguage = "中文";
+            if (!Contains(NamingCatalog.Languages, LastLanguage)) LastLanguage = "其他";
             if (string.IsNullOrWhiteSpace(LastVersion)) LastVersion = "v0.1";
             if (!HotKey.IsValid)
             {
                 HotKeyModifiersValue = (int)(HotKeyModifiers.Control | HotKeyModifiers.Alt);
                 HotKeyKeyValue = (int)Keys.N;
             }
+        }
+
+        private static string MigrateCategory(string value)
+        {
+            if (NamingCatalog.FindCategory(value) != null) return value;
+            if (string.Equals(value, "工作行政", StringComparison.OrdinalIgnoreCase)) return "人财行政";
+            if (string.Equals(value, "销售商务", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "项目交付", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "技术支持", StringComparison.OrdinalIgnoreCase) ||
+                string.Equals(value, "培训教育", StringComparison.OrdinalIgnoreCase)) return "汇报报告";
+            return "产品资料";
+        }
+
+        private static bool Contains(IEnumerable<string> values, string target)
+        {
+            if (string.IsNullOrWhiteSpace(target)) return false;
+            foreach (string value in values)
+                if (string.Equals(value, target, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
     }
 }
